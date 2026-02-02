@@ -17,9 +17,9 @@ limitations under the License.
 package sharding
 
 import (
+	"fmt"
 	"hash/fnv"
 
-	jump "github.com/dgryski/go-jump"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -41,10 +41,14 @@ func NewShardedListWatch(shard int32, totalShards int, lw cache.ListerWatcher) c
 		return lw
 	}
 
-	return &shardedListWatch{sharding: &sharding{shard: shard, totalShards: totalShards}, lw: lw}
+	start, end := CalculateShardRange(int(shard), totalShards)
+	return &shardedListWatch{sharding: &sharding{shard: shard, totalShards: totalShards, start: start, end: end}, lw: lw}
 }
 
 func (s *shardedListWatch) List(options metav1.ListOptions) (runtime.Object, error) {
+	options.ShardingStrategy = "uid"
+	options.ShardRangeStart = s.sharding.start
+	options.ShardRangeEnd = s.sharding.end
 	list, err := s.lw.List(options)
 	if err != nil {
 		return nil, err
@@ -75,6 +79,9 @@ func (s *shardedListWatch) List(options metav1.ListOptions) (runtime.Object, err
 }
 
 func (s *shardedListWatch) Watch(options metav1.ListOptions) (watch.Interface, error) {
+	options.ShardingStrategy = "uid"
+	options.ShardRangeStart = s.sharding.start
+	options.ShardRangeEnd = s.sharding.end
 	w, err := s.lw.Watch(options)
 	if err != nil {
 		return nil, err
@@ -94,10 +101,45 @@ func (s *shardedListWatch) Watch(options metav1.ListOptions) (watch.Interface, e
 type sharding struct {
 	shard       int32
 	totalShards int
+	start       string
+	end         string
 }
 
 func (s *sharding) keep(o metav1.Object) bool {
 	h := fnv.New64a()
 	h.Write([]byte(o.GetUID()))
-	return jump.Hash(h.Sum64(), s.totalShards) == s.shard
+	hash := fmt.Sprintf("%016x", h.Sum64())
+	if s.start != "" && hash < s.start {
+		return false
+	}
+	if s.end != "" && hash >= s.end {
+		return false
+	}
+	return true
+}
+
+// CalculateShardRange computes the [start, end) hex prefixes for a given shard.
+// index is 0-based (0 to total-1).
+func CalculateShardRange(index, total int) (start, end string) {
+	if total <= 1 {
+		return "", "" // Match everything
+	}
+
+	span := 256 / total
+	startInt := span * index
+	endInt := span * (index + 1)
+
+	if index == total-1 {
+		end = "" // "Infinite" upper bound
+	} else {
+		end = fmt.Sprintf("%02x", endInt)
+	}
+
+	if index == 0 {
+		start = "" // "Infinite" lower bound
+	} else {
+		start = fmt.Sprintf("%02x", startInt)
+	}
+
+	return start, end
 }

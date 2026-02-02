@@ -1,0 +1,13 @@
+default/nginx-10
+default/nginx-11
+default/nginx-12
+default/nginx-15
+default/nginx-18
+default/nginx-19
+default/nginx-2
+default/nginx-20
+default/nginx-3
+default/nginx-4
+default/nginx-8
+default/nginx-9
+kube-system/coredns-5c44b89985-86g88

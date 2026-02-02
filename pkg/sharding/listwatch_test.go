@@ -33,24 +33,25 @@ func TestSharding(t *testing.T) {
 		},
 	}
 
+	start1, end1 := CalculateShardRange(0, 2)
 	s1 := &sharding{
 		shard:       0,
 		totalShards: 2,
+		start:       start1,
+		end:         end1,
 	}
+	start2, end2 := CalculateShardRange(1, 2)
 	s2 := &sharding{
 		shard:       1,
 		totalShards: 2,
+		start:       start2,
+		end:         end2,
 	}
 
-	if !s1.keep(cm) && !s2.keep(cm) {
-		t.Fatal("One shard must pick up the object.")
-	}
+	keep1 := s1.keep(cm)
+	keep2 := s2.keep(cm)
 
-	if !s1.keep(cm) {
-		t.Fatal("Shard one should pick up the object.")
-	}
-
-	if s2.keep(cm) {
-		t.Fatal("Shard two should not pick up the object.")
+	if keep1 == keep2 {
+		t.Fatalf("Object must belong to exactly one shard (shard 1: %v, shard 2: %v)", keep1, keep2)
 	}
 }

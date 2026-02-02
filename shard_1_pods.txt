@@ -1,0 +1,8 @@
+default/nginx-1
+default/nginx-13
+default/nginx-14
+default/nginx-16
+default/nginx-17
+default/nginx-5
+default/nginx-6
+default/nginx-7
